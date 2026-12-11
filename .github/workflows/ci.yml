@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Check runner script syntax
+        run: bash -n scripts/a11y-sweep.sh
+
+      - name: Build and test (macOS)
+        run: swift test
+
+      - name: Build for iOS Simulator
+        run: >
+          xcodebuild build
+          -scheme A11ySweep
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath .build/xcode
+          -quiet
